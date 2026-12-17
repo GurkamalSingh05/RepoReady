@@ -2,19 +2,35 @@ from pathlib import PurePosixPath
 
 
 def analyze(paths: list[str]) -> dict[str, bool]:
-    files = [PurePosixPath(path) for path in paths]
-    python = {f for f in files if f.suffix == ".py" and ".venv" not in f.parts}
-    tests = {f for f in python if f.match("test_*.py") or f.match("*_test.py")}
-    return {
-        "Ingen .env-fil": all(f.name != ".env" for f in files),
-        "Ingen gemt .venv": all(".venv" not in f.parts for f in files),
-        "Python-kode": bool(python - tests),
-        "README.md": any(path.lower() == "readme.md" for path in paths),
+    results = {
+        "Ingen .env-fil": True,
+        "Ingen gemt .venv": True,
+        "Python-kode": False,
+        "README.md": False,
         "pyproject.toml": "pyproject.toml" in paths,
         "uv.lock": "uv.lock" in paths,
         ".gitignore": ".gitignore" in paths,
-        "Testfiler": bool(tests),
+        "Testfiler": False,
     }
+
+    for path in paths:
+        file = PurePosixPath(path)
+        if path.lower() == "readme.md":
+            results["README.md"] = True
+        if file.name == ".env":
+            results["Ingen .env-fil"] = False
+
+        # Installerede pakker skal ikke tælle som projektets egen kode.
+        if ".venv" in file.parts:
+            results["Ingen gemt .venv"] = False
+            continue
+
+        if file.match("test_*.py") or file.match("*_test.py"):
+            results["Testfiler"] = True
+        elif file.suffix == ".py":
+            results["Python-kode"] = True
+
+    return results
 
 
 ADVICE = {

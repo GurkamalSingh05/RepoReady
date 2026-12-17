@@ -5,7 +5,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from analyzer import ADVICE, analyze
-from github_client import fetch_tree, repository_name
+from github_client import fetch_paths, repository_name
 
 
 def test_complete_project():
@@ -57,7 +57,7 @@ def test_github_errors(status):
         patch("httpx.get", return_value=httpx.Response(status, request=request)),
         pytest.raises(ValueError),
     ):
-        fetch_tree("user/project")
+        fetch_paths("user/project")
 
 
 def test_timeout():
@@ -65,7 +65,7 @@ def test_timeout():
         patch("httpx.get", side_effect=httpx.ReadTimeout("timeout")),
         pytest.raises(ValueError, match="langsomt"),
     ):
-        fetch_tree("user/project")
+        fetch_paths("user/project")
 
 
 def test_incomplete_tree():
@@ -75,7 +75,7 @@ def test_incomplete_tree():
         patch("httpx.get", return_value=response),
         pytest.raises(ValueError, match="for stort"),
     ):
-        fetch_tree("user/project")
+        fetch_paths("user/project")
 
 
 def test_report_cleared_after_invalid_input():

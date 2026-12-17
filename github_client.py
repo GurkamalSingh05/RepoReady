@@ -9,23 +9,28 @@ class File(BaseModel):
     type: str
 
 
-class Tree(BaseModel):
+class GitHubResponse(BaseModel):
     tree: list[File]
     truncated: bool
 
 
 def repository_name(url: str) -> str:
-    match = re.fullmatch(r"https://github\.com/([\w-]+)/([\w.-]+)/?", url.strip(), re.ASCII)
-    if not match:
+    url = url.strip().removesuffix("/")
+    prefix = "https://github.com/"
+    parts = url.removeprefix(prefix).split("/")
+    if not url.startswith(prefix) or len(parts) != 2:
         raise ValueError("Brug et link som https://github.com/ejer/projekt")
-    owner, name = match.groups()
+
+    owner, name = parts
     name = name.removesuffix(".git")
-    if name in ("", ".", ".."):
+    if not re.fullmatch("[a-zA-Z0-9_-]+", owner):
+        raise ValueError("Angiv et gyldigt brugernavn.")
+    if name in (".", "..") or not re.fullmatch("[a-zA-Z0-9_.-]+", name):
         raise ValueError("Angiv et gyldigt projektnavn.")
     return f"{owner}/{name}"
 
 
-def fetch_tree(repo: str) -> Tree:
+def fetch_paths(repo: str) -> list[str]:
     # HEAD peger på projektets standardbranch, også når den ikke hedder main.
     url = f"https://api.github.com/repos/{repo}/git/trees/HEAD"
     try:
@@ -39,13 +44,18 @@ def fetch_tree(repo: str) -> Tree:
                 "GitHub afviste kaldet. Prøv igen senere, da grænsen kan være nået."
             )
         response.raise_for_status()
-        tree = Tree.model_validate_json(response.content)
+        data = GitHubResponse.model_validate_json(response.content)
     except httpx.TimeoutException:
         raise ValueError("GitHub svarede for langsomt. Prøv igen.") from None
     except (httpx.HTTPError, ValidationError):
         raise ValueError(
             "Kunne ikke hente filoversigten fra GitHub. Tjek forbindelsen og prøv igen."
         ) from None
-    if tree.truncated:
+    if data.truncated:
         raise ValueError("Projektet er for stort til en komplet filoversigt.")
-    return tree
+
+    paths = []
+    for item in data.tree:
+        if item.type == "blob":  # Git kalder en fil for en blob.
+            paths.append(item.path)
+    return paths

@@ -1,7 +1,7 @@
 import streamlit as st
 
 from analyzer import ADVICE, analyze
-from github_client import fetch_tree, repository_name
+from github_client import fetch_paths, repository_name
 
 st.set_page_config(page_title="RepoReady", page_icon=":material/checklist:")
 st.caption("PYTHON  /  AFLEVERINGSTJEK")
@@ -19,14 +19,14 @@ if submitted:
     try:
         repo = repository_name(url)
         with st.spinner("Henter filoversigt fra GitHub …"):
-            tree = fetch_tree(repo)
-        paths = [file.path for file in tree.tree if file.type == "blob"]
+            paths = fetch_paths(repo)
         st.session_state.report = (repo, analyze(paths))
     except ValueError as error:
         st.error(str(error))
 
 if "report" in st.session_state:
     repo, results = st.session_state.report
+    # True tæller som 1, False som 0.
     passed = sum(results.values())
     with st.container(border=True):
         st.text(repo)
