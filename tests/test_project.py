@@ -52,9 +52,9 @@ def test_invalid_link(url):
 
 @pytest.mark.parametrize("status", [403, 404, 409, 429, 500])
 def test_github_errors(status):
-    request = httpx.Request("GET", "https://api.github.com")
+    response = httpx.Response(status)
     with (
-        patch("httpx.get", return_value=httpx.Response(status, request=request)),
+        patch("httpx.get", return_value=response),
         pytest.raises(ValueError),
     ):
         fetch_paths("user/project")
@@ -69,8 +69,7 @@ def test_timeout():
 
 
 def test_incomplete_tree():
-    request = httpx.Request("GET", "https://api.github.com")
-    response = httpx.Response(200, json={"tree": [], "truncated": True}, request=request)
+    response = httpx.Response(200, json={"tree": [], "truncated": True})
     with (
         patch("httpx.get", return_value=response),
         pytest.raises(ValueError, match="for stort"),
@@ -80,9 +79,9 @@ def test_incomplete_tree():
 
 def test_report_cleared_after_invalid_input():
     app = AppTest.from_file("../app.py").run()
-    request = httpx.Request("GET", "https://api.github.com")
     data = {"tree": [{"path": "app.py", "type": "blob"}], "truncated": False}
-    with patch("httpx.get", return_value=httpx.Response(200, json=data, request=request)):
+    response = httpx.Response(200, json=data)
+    with patch("httpx.get", return_value=response):
         app.text_input[0].set_value("https://github.com/user/project")
         app.button[0].click().run()
     assert app.subheader[0].value == "3 af 8 tjek bestået"

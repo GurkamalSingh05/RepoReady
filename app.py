@@ -15,29 +15,34 @@ with st.form("repository"):
     submitted = st.form_submit_button("Tjek projekt", type="primary", icon=":material/search:")
 
 if submitted:
-    st.session_state.pop("report", None)
+    # Fjern sidste resultat, så det ikke vises ved et ugyldigt link.
+    st.session_state.report = None
     try:
         repo = repository_name(url)
         with st.spinner("Henter filoversigt fra GitHub …"):
             paths = fetch_paths(repo)
-        st.session_state.report = (repo, analyze(paths))
+        results = analyze(paths)
+        st.session_state.report = (repo, results)
     except ValueError as error:
         st.error(str(error))
 
-if "report" in st.session_state:
+if st.session_state.get("report"):
     repo, results = st.session_state.report
     # True tæller som 1, False som 0.
     passed = sum(results.values())
+    total = len(results)
+    all_passed = passed == total
+
     with st.container(border=True):
         st.text(repo)
-        st.subheader(f"{passed} af {len(results)} tjek bestået")
-        st.progress(passed / len(results))
+        st.subheader(f"{passed} af {total} tjek bestået")
+        st.progress(passed / total)
         for name, ok in results.items():
             if not ok:
                 st.warning(f"**{name}** · {ADVICE[name]}")
-        if passed == len(results):
+        if all_passed:
             st.success("Alle strukturkrav er opfyldt. Prøv nu at køre en ren klon.")
-        with st.expander("Beståede tjek", expanded=passed == len(results)):
+        with st.expander("Beståede tjek", expanded=all_passed):
             for name, ok in results.items():
                 if ok:
                     st.write(":green[✓]", name)
